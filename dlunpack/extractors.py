@@ -7,8 +7,10 @@ import logging
 import os
 import re
 import shutil
+import struct
 import tempfile
 import zipfile
+import zlib
 from pathlib import Path
 from typing import Callable
 
@@ -39,6 +41,66 @@ class PasswordRequired(ExtractionError):
 
 class UnsupportedArchive(ExtractionError):
     pass
+
+
+_ZIP_PASSWORD_ENCODINGS = (
+    "utf-8",
+    "gbk",
+    "gb18030",
+    "big5",
+    "cp437",
+    "latin-1",
+)
+
+
+def _zip_password_candidates(password: str) -> tuple[bytes, ...]:
+    """Encode a password the way common ZIP tools may have written it.
+
+    ZIP's traditional encryption stores the password as raw bytes. Modern
+    tools use UTF-8, while older Chinese Windows tools commonly use GBK (or
+    GB18030), and legacy Western tools use CP437/Latin-1.  The same Unicode
+    password can therefore open an archive only under one of these byte
+    representations.
+    """
+    candidates: list[bytes] = []
+    for encoding in _ZIP_PASSWORD_ENCODINGS:
+        try:
+            encoded = password.encode(encoding)
+        except UnicodeEncodeError:
+            continue
+        if encoded and encoded not in candidates:
+            candidates.append(encoded)
+    return tuple(candidates)
+
+
+def _zip_extra_field_ids(extra: bytes):
+    offset = 0
+    while offset + 4 <= len(extra):
+        field_id, size = struct.unpack_from("<HH", extra, offset)
+        offset += 4
+        if offset + size > len(extra):
+            break
+        yield field_id
+        offset += size
+
+
+def _zip_entry_uses_aes(info: zipfile.ZipInfo) -> bool:
+    return info.compress_type == 99 or 0x9901 in set(
+        _zip_extra_field_ids(info.extra)
+    )
+
+
+def _zip_password_failure(exc: BaseException) -> bool:
+    if isinstance(exc, ExtractionError) and exc.__cause__ is not None:
+        exc = exc.__cause__
+    if isinstance(exc, (RuntimeError, zipfile.BadZipFile)):
+        message = str(exc).lower()
+        return (
+            "password" in message
+            or "encrypted" in message
+            or "crc" in message
+        )
+    return isinstance(exc, (zlib.error, EOFError))
 
 
 def _looks_like_password_error(kind: str, output: str) -> bool:
@@ -95,7 +157,12 @@ def _tool_command(
     raise UnsupportedArchive(f"Unsupported archive kind: {kind}")
 
 
-def _extract_zip_python(archive: Archive, destination: Path) -> None:
+def _extract_zip_python(
+    archive: Archive,
+    destination: Path,
+    *,
+    password: bytes | None = None,
+) -> None:
     destination = destination.resolve()
     try:
         with zipfile.ZipFile(archive.primary) as archive_zip:
@@ -105,7 +172,7 @@ def _extract_zip_python(archive: Archive, destination: Path) -> None:
                     raise UnsupportedArchive(
                         f"Refusing ZIP entry outside destination: {info.filename}"
                     )
-                archive_zip.extract(info, destination)
+                archive_zip.extract(info, destination, pwd=password)
     except (zipfile.BadZipFile, RuntimeError, NotImplementedError) as exc:
         raise ExtractionError(f"ZIP extraction failed for {archive.label}: {exc}") from exc
     except OSError as exc:
@@ -165,8 +232,20 @@ def _zip_requires_7zip(path: Path) -> bool:
     try:
         with zipfile.ZipFile(path) as archive_zip:
             return any(
+                info.compress_type not in _PYTHON_ZIP_METHODS
+                or _zip_entry_uses_aes(info)
+                or bool(info.flag_bits & 0x40)
+                for info in archive_zip.infolist()
+            )
+    except (zipfile.BadZipFile, OSError):
+        return False
+
+
+def _zip_has_encrypted_entries(path: Path) -> bool:
+    try:
+        with zipfile.ZipFile(path) as archive_zip:
+            return any(
                 bool(info.flag_bits & 0x1)
-                or info.compress_type not in _PYTHON_ZIP_METHODS
                 for info in archive_zip.infolist()
             )
     except (zipfile.BadZipFile, OSError):
@@ -377,6 +456,74 @@ def _extract_with_tool_attempts(
             return result
 
 
+def _extract_with_python_zip_attempts(
+    archive: Archive,
+    work_root: Path,
+    vault: PasswordVault,
+    prompt: PasswordPrompt | None,
+    *,
+    label: str,
+    max_prompts: int,
+) -> Path:
+    """Extract a legacy ZipCrypto ZIP, retrying password encodings."""
+    tried: set[bytes | None] = set()
+    last_password_error: BaseException | None = None
+
+    def attempt(password: str | None) -> Path | None:
+        nonlocal last_password_error
+        candidates: tuple[bytes | None, ...]
+        if password is None:
+            candidates = (None,)
+        else:
+            candidates = _zip_password_candidates(password)
+        for encoded in candidates:
+            if encoded in tried:
+                continue
+            tried.add(encoded)
+            destination = Path(
+                tempfile.mkdtemp(prefix="attempt-", dir=str(work_root))
+            )
+            try:
+                _extract_zip_python(archive, destination, password=encoded)
+            except Exception as exc:
+                shutil.rmtree(destination, ignore_errors=True)
+                if _zip_password_failure(exc):
+                    last_password_error = exc
+                    continue
+                raise
+            return destination
+        return None
+
+    result = attempt(None)
+    if result is not None:
+        return result
+    if last_password_error is None:
+        raise AssertionError("unreachable")
+
+    prompted = 0
+    while True:
+        for password in vault.candidates():
+            result = attempt(password)
+            if result is not None:
+                vault.remember_success(password)
+                return result
+
+        if prompt is None or prompted >= max_prompts:
+            raise PasswordRequired(
+                f"Password required for {label}",
+                output=str(last_password_error),
+            )
+
+        prompted += 1
+        password = prompt(label)
+        if password is None:
+            raise PasswordRequired(f"Password prompt cancelled for {label}")
+        result = attempt(password)
+        if result is not None:
+            vault.remember_success(password)
+            return result
+
+
 def extract_archive(
     archive: Archive,
     work_root: Path,
@@ -406,6 +553,15 @@ def extract_archive(
 
     if archive.kind == "zip" and not archive.split:
         if not _zip_requires_7zip(archive.primary):
+            if _zip_has_encrypted_entries(archive.primary):
+                return _extract_with_python_zip_attempts(
+                    archive,
+                    work_root,
+                    vault,
+                    prompt,
+                    label=label,
+                    max_prompts=max_prompts,
+                )
             destination = Path(tempfile.mkdtemp(prefix="attempt-", dir=str(work_root)))
             try:
                 _extract_zip_python(archive, destination)

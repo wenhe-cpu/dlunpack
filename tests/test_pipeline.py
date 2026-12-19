@@ -5,6 +5,7 @@ import io
 import logging
 import os
 import shutil
+import subprocess
 import tempfile
 import unittest
 import zipfile
@@ -710,6 +711,39 @@ class UnpackerTestCase(unittest.TestCase):
         self.assert_success(outcomes[0])
         self.assertEqual(
             (self.output / "hello.txt").read_text(), "encrypted zip payload\n"
+        )
+
+    def test_encrypted_zip_with_legacy_chinese_password_is_extracted(self) -> None:
+        zip_binary = shutil.which("zip")
+        if not zip_binary or os.name != "posix":
+            self.skipTest("POSIX zip command is not available")
+        payload = self.build / "hello.txt"
+        payload.write_text("legacy chinese password payload\n")
+        archive = self.build / "encrypted-gbk.zip"
+        # Info-ZIP uses the password bytes as provided. Legacy Chinese ZIPs
+        # commonly store them in GBK rather than UTF-8.
+        result = subprocess.run(
+            [
+                os.fsencode(zip_binary),
+                b"-q",
+                b"-P",
+                "测试密码".encode("gbk"),
+                b"-j",
+                os.fsencode(archive),
+                os.fsencode(payload),
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+        outcomes = self.run_unpacker([archive], passwords=["测试密码"])
+
+        self.assert_success(outcomes[0])
+        self.assertEqual(
+            (self.output / "hello.txt").read_text(),
+            "legacy chinese password payload\n",
         )
 
     def test_zip_with_unsupported_method_and_image_prefix_falls_back_to_7zip(self) -> None:
