@@ -13,6 +13,7 @@ SEVEN_ZIP_MAGIC = b"7z\xbc\xaf\x27\x1c"
 RAR4_MAGIC = b"Rar!\x1a\x07\x00"
 RAR5_MAGIC = b"Rar!\x1a\x07\x01\x00"
 BZIP2_MAGIC = b"BZh"
+LZ4_MAGIC = b"\x04\x22\x4d\x18"
 ZIP_MAGICS = (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")
 EXECUTABLE_MAGICS = (
     b"MZ",
@@ -196,6 +197,8 @@ def detect_file(path: Path, *, allow_embedded: bool = False) -> Archive | None:
         return Archive("rar", path, (path,))
     if _is_bzip2_header(head):
         return Archive("bz2", path, (path,))
+    if head.startswith(LZ4_MAGIC):
+        return Archive("lz4", path, (path,))
     if any(head.startswith(magic) for magic in ZIP_MAGICS):
         if _is_zipfile(path):
             return Archive("zip", path, (path,))

@@ -15,6 +15,7 @@ done
 cp "$project_dir/bin/dlunpack-gui" "$resources/bin/dlunpack-gui"
 cp -R "$project_dir/vendor/7zip" "$resources/vendor/"
 cp -R "$project_dir/vendor/rarlab" "$resources/vendor/"
+cp -R "$project_dir/vendor/lz4" "$resources/vendor/"
 if [ -f "$project_dir/assets/AppIcon.icns" ]; then
     cp "$project_dir/assets/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
 fi
@@ -43,9 +44,9 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
   <key>CFBundleSignature</key>
   <string>????</string>
   <key>CFBundleVersion</key>
-  <string>0.14.0</string>
+  <string>0.15.0</string>
   <key>CFBundleShortVersionString</key>
-  <string>0.14.0</string>
+  <string>0.15.0</string>
   <key>CFBundleIconFile</key>
   <string>AppIcon</string>
   <key>LSMinimumSystemVersion</key>

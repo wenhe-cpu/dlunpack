@@ -14,7 +14,7 @@ from typing import Callable
 
 from .detect import Archive
 from .passwords import PasswordVault
-from .tools import find_7zz, find_unrar, run_command
+from .tools import find_7zz, find_lz4, find_unrar, run_command
 
 
 LOGGER = logging.getLogger(__name__)
@@ -128,6 +128,28 @@ def _extract_bzip2(archive: Archive, work_root: Path) -> Path:
         raise ExtractionError(
             f"BZIP2 extraction failed for {archive.label}: {exc}"
         ) from exc
+    return destination
+
+
+def _extract_lz4(archive: Archive, work_root: Path) -> Path:
+    destination = Path(tempfile.mkdtemp(prefix="attempt-", dir=str(work_root)))
+    name = archive.primary.name
+    if name.lower().endswith(".lz4"):
+        output_name = name[:-4] or "payload"
+    else:
+        output_name = f"{name}.out" if name else "payload"
+    output = destination / output_name
+    result = run_command(
+        [find_lz4(), "-d", "-f", str(archive.primary), str(output)]
+    )
+    if result.returncode != 0 or not output.is_file():
+        shutil.rmtree(destination, ignore_errors=True)
+        excerpt = "\n".join(result.output.strip().splitlines()[-8:])
+        raise ExtractionError(
+            f"LZ4 extraction failed for {archive.label} "
+            f"(exit {result.returncode}):\n{excerpt}",
+            output=result.output,
+        )
     return destination
 
 
@@ -372,6 +394,9 @@ def extract_archive(
 
     if archive.kind == "bz2":
         return _extract_bzip2(archive, work_root)
+
+    if archive.kind == "lz4":
+        return _extract_lz4(archive, work_root)
 
     if archive.split and archive.kind in ("7z", "zip"):
         archive = _normalize_split_volumes(archive, work_root)

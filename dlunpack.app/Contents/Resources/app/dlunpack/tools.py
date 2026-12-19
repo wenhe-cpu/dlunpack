@@ -82,6 +82,17 @@ def find_unrar() -> str:
     )
 
 
+def find_lz4() -> str:
+    return _find_tool(
+        "DLUNPACK_LZ4",
+        (
+            VENDOR_DIR / "lz4" / "lz4",
+            PROJECT_ROOT.parent / ".tools" / "lz4" / "lz4",
+        ),
+        ("lz4",),
+    )
+
+
 def find_rar() -> str:
     return _find_tool(
         "DLUNPACK_RAR",
@@ -138,4 +149,3 @@ def run_command(
         check=False,
     )
     return ToolResult(tuple(argv), completed.returncode, completed.stdout or "")
-

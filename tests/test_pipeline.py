@@ -17,6 +17,7 @@ from dlunpack.tools import (
     PROJECT_ROOT,
     ToolResult,
     find_7zz,
+    find_lz4,
     find_rar,
     find_unrar,
     run_command,
@@ -167,6 +168,32 @@ class UnpackerTestCase(unittest.TestCase):
         self.assertEqual(
             (self.output / "Sample" / "Game" / "hello.txt").read_text(),
             "encrypted zip inside bzip2\n",
+        )
+
+    def test_lz4_compressed_rar_is_extracted(self) -> None:
+        workspace = self.build / "lz4_work"
+        payload = workspace / "Game"
+        payload.mkdir(parents=True)
+        (payload / "hello.txt").write_text("lz4 rar payload\n")
+        rar_path = self.build / "payload.rar"
+        result = run_command(
+            [find_rar(), "a", "-pSECRET", str(rar_path), "Game"],
+            cwd=workspace,
+        )
+        self.assertEqual(result.returncode, 0, result.output)
+
+        lz4_path = self.build / "payload.rar.lz4"
+        result = run_command(
+            [find_lz4(), "-f", str(rar_path), str(lz4_path)]
+        )
+        self.assertEqual(result.returncode, 0, result.output)
+
+        outcomes = self.run_unpacker([lz4_path], passwords=["SECRET"])
+
+        self.assert_success(outcomes[0])
+        self.assertEqual(
+            (self.output / "Game" / "hello.txt").read_text(),
+            "lz4 rar payload\n",
         )
 
     def test_header_encrypted_7z_with_prompt(self) -> None:

@@ -36,7 +36,7 @@
 
 ## 核心能力
 
-- **自动识别格式**：ZIP、7z、RAR/RAR5、RAR SFX、bzip2；不依赖文件扩展名。
+- **自动识别格式**：ZIP、7z、RAR/RAR5、RAR SFX、bzip2、LZ4；不依赖文件扩展名。
 - **处理伪装和嵌套**：视频/图片后追加 ZIP、图片内嵌 RAR/7z（图种）、伪装成 `.MOV` 的加密 ZIP、深层 7z/RAR 包装链。
 - **分卷聚合**：`7z.001/.002`、RAR 分卷、ZIP 分卷；同时兼容 WinRAR 式改名，例如第一分卷叫 `.001删除中文`、后续是 `.002`。
 - **只沿包装层递归**：如果已经解到游戏/程序目录，就停止继续拆；内部的 `Tool/update_7z`、更新包等会保持原样。
@@ -181,6 +181,7 @@ chmod 600 /path/to/passwords.txt
 | RAR / RAR SFX | RARLAB 官方 `unrar`，支持数据加密和加密头 |
 | RAR 非密码失败（如 `Illegal byte sequence`） | 自动改用 7-Zip 重试一次；密码错误仍继续尝试密码候选 |
 | bzip2 单文件（如 `*.MOV.bz2`） | 用 Python `bz2` 解出内部文件，再递归探测下一层 |
+| LZ4 单文件（如 `*.rar.lz4`） | 调用内置 macOS `lz4` 解出原始文件，再递归探测下一层 |
 | 嵌套包装层 | 递归解压；同名的包装目录会合并，避免无意义的重复层级 |
 | 包装层带少量说明/图片文件 | 继续解压内部容器，并保留说明文件 |
 | 游戏/程序目录内部的压缩包（如 `Tool/update_7z`） | 当作内部资源保持原样，不递归、不误索密码 |
@@ -189,7 +190,7 @@ chmod 600 /path/to/passwords.txt
 
 ## 局限与后续
 
-- 目前只新增了 bzip2 单文件外层；gzip / xz / tar 等还没有自动路由。
+- bzip2 和 LZ4 单文件外层已支持；gzip / xz / tar 等还没有自动路由。
 - 跨目录分卷（例如 `7z.001` 和 `7z.002` 不在同一文件夹）尚未自动聚合。
 - 图片内嵌 RAR/7z 的签名扫描范围是包装文件开头 8MB；如果压缩包追加在更后面，需要扩大扫描范围或按媒体结束位置解析。
 - 视频后追加的加密 ZIP 会先把 ZIP 段复制到临时目录再交给 7-Zip 试密码；大文件会临时多占一份 ZIP 大小的空间。
@@ -209,7 +210,7 @@ dlunpack/
   bin/dlunpack-gui        图形界面启动脚本
   dlunpack/gui.py         Tkinter 图形界面
   dlunpack/detect.py      探测容器、分卷组、包装层
-  dlunpack/extractors.py  bzip2 / 7z / RAR / ZIP 解压和密码重试
+  dlunpack/extractors.py  bzip2 / LZ4 / 7z / RAR / ZIP 解压和密码重试
   dlunpack/compress.py    逐文件夹生成无密码 zip
   dlunpack/pipeline.py    递归处理、目录合并、最终放置
   dlunpack/passwords.py   密码候选、提示文件和本地密码记忆
@@ -218,7 +219,7 @@ dlunpack/
   assets/                 应用图标
   scripts/build_app.sh    重新构建 macOS 应用
   tests/                  自动化测试
-  vendor/                 RARLAB 官方 macOS 工具和 7-Zip
+  vendor/                 RARLAB 官方 macOS 工具、7-Zip 和 LZ4
 ```
 
 ## 测试
@@ -228,14 +229,14 @@ cd dlunpack
 python3 -m unittest discover -s tests -v
 ```
 
-当前有 **43 个测试**全部通过，覆盖：
+当前有 **44 个测试**全部通过，覆盖：
 
 - MP4 前缀 ZIP、MP4 内嵌加密 ZIP → 内层 7z
 - JPEG/图片内嵌 RAR（图种）
 - 加密头 7z、数据加密 7z、加密 RAR 头、RAR SFX
 - RAR 非密码失败自动回退 7-Zip
 - 分卷 7z、第一分卷带 `删除中文` 后缀的 7z 分卷
-- 加密 ZIP、带前缀的 AES 加密 ZIP、ZIP 不支持的压缩方式（PPMd）回退、bzip2 → 加密 ZIP
+- 加密 ZIP、带前缀的 AES 加密 ZIP、ZIP 不支持的压缩方式（PPMd）回退、bzip2 → 加密 ZIP、LZ4 → 加密 RAR
 - 同目录密码提示文件解析
 - 嵌套加密包装层、带说明文件时继续解压
 - 游戏目录内部压缩包不误拆
@@ -259,7 +260,8 @@ python3 -m unittest discover -s tests -v
 仓库内 `vendor/` 附带 macOS ARM64 工具：
 
 - RARLAB 命令行包 7.30：`rar` + `unrar`，解压使用 `unrar`；
-- 7-Zip 官方命令行 26.06：`7zz`。
+- 7-Zip 官方命令行 26.06：`7zz`；
+- LZ4 1.10.0：`lz4` 命令行（含上游源码包）；命令行部分为 GPL-2.0-or-later，LZ4 库部分为 BSD-2-Clause。
 
 相关授权文件随工具包保留在各自目录中。RARLAB 的 RAR 为 Trial 版本；如果长期或商业使用，请遵循 RARLAB 的许可条款。项目代码本身以 MIT 许可发布，详见 [LICENSE](LICENSE)。
 

@@ -22,7 +22,7 @@
 		</data>
 		<key>Resources/app/dlunpack/__init__.py</key>
 		<data>
-		X90LDhctXiICxybG5qA3RLoGqL4=
+		+NUIL787fYsDsT305YnkrvUsxh4=
 		</data>
 		<key>Resources/app/dlunpack/__main__.py</key>
 		<data>
@@ -38,11 +38,11 @@
 		</data>
 		<key>Resources/app/dlunpack/detect.py</key>
 		<data>
-		wlYSHHqRDAXk98QvmDNzNH7beXQ=
+		G7rjfEFYiDGnzk/II/IBS4el55g=
 		</data>
 		<key>Resources/app/dlunpack/extractors.py</key>
 		<data>
-		uMZvmmJCFuV8uIONXRUbCTWTYAA=
+		AGCPnteHGUvYEXPs0ptt4F3MwZc=
 		</data>
 		<key>Resources/app/dlunpack/gui.py</key>
 		<data>
@@ -62,7 +62,7 @@
 		</data>
 		<key>Resources/app/dlunpack/tools.py</key>
 		<data>
-		HmG3HJ8NmWdpX2vx1s40eY5dAqI=
+		qKP96LpyxAUL9utB4yZW7/eHb9M=
 		</data>
 		<key>Resources/app/vendor/7zip/7z2606-mac.tar.xz</key>
 		<data>
@@ -348,6 +348,26 @@
 		<data>
 		//mBHKwnAXM5bG9outoCgz0Yswk=
 		</data>
+		<key>Resources/app/vendor/lz4/LICENSE</key>
+		<data>
+		AF80NxQfPQK3Q1gXjfp2ON1+QE0=
+		</data>
+		<key>Resources/app/vendor/lz4/NEWS</key>
+		<data>
+		b7vscl0UQX075sTYvwMTlm47aow=
+		</data>
+		<key>Resources/app/vendor/lz4/README.md</key>
+		<data>
+		1mxzz6fv0KZKXSHlSyZ6F9mFi5o=
+		</data>
+		<key>Resources/app/vendor/lz4/lz4</key>
+		<data>
+		NzhzGIgkvx9SWAScYmX+7WutQ54=
+		</data>
+		<key>Resources/app/vendor/lz4/lz4-1.10.0.tar.gz</key>
+		<data>
+		5qAcbUVzZfnia8RAOU2quAqwr/A=
+		</data>
 		<key>Resources/app/vendor/rarlab/rar/README</key>
 		<data>
 		oK1OxtpoCJNxNMDWn8TS1wvC6Iw=
@@ -431,7 +451,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			8HorxXfIoFwGLAKNMScrysYvHfdj12jrfAcY6WowZ4w=
+			I5bUg2KUJR7OpgBTeJaIpTe4bUCr3sOnl/JvwKj9NOc=
 			</data>
 		</dict>
 		<key>Resources/app/dlunpack/__main__.py</key>
@@ -459,14 +479,14 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			CdaiyN2nBW+FtFZiBU0PLOX9Ig1kSR07TT6WP9v2a2g=
+			aJ2y/TYXXYglxJ10F8USGHdLZ0u5W20wHg7JW4IkykU=
 			</data>
 		</dict>
 		<key>Resources/app/dlunpack/extractors.py</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			wWSD7OeySbL9jiYxl74XAyWx4diEQfx7STMWU2Sa5OI=
+			CJmUHMS4tD+/T41TLWXcFzY+Um4+NfoRpC0jh366Ugg=
 			</data>
 		</dict>
 		<key>Resources/app/dlunpack/gui.py</key>
@@ -501,7 +521,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			t1fO+3ZMeLb2OoWACJ9WYcpNXC8MrE6OyN37u/SnHvk=
+			wIl6ioI76ERcULX6U3cLnqtV0BZ2MbDBc8BNxNJJ2Sc=
 			</data>
 		</dict>
 		<key>Resources/app/vendor/7zip/7z2606-mac.tar.xz</key>
@@ -999,6 +1019,41 @@
 			<key>hash2</key>
 			<data>
 			eaoP7b+0PzLWCFjI8T9Cr8AlrfGb8+ftZqfFX0UerkU=
+			</data>
+		</dict>
+		<key>Resources/app/vendor/lz4/LICENSE</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			S8nEA/a2ecwHbe4hDg4hwntOj20/tD2FNkx2ZXv6qsU=
+			</data>
+		</dict>
+		<key>Resources/app/vendor/lz4/NEWS</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			j+blapxAhG/fR8qgRb7x4Nt8fwIBZP0SfeD6EiLC9/g=
+			</data>
+		</dict>
+		<key>Resources/app/vendor/lz4/README.md</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			rEQ7cnfBFhP/4fgHlrxfyqoy5cdG6Md/aJpQFDHWhb4=
+			</data>
+		</dict>
+		<key>Resources/app/vendor/lz4/lz4</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			t9zNyEp28DWcJsZzk6bVC0sHP4v4UHjcp8z4d1ArAOU=
+			</data>
+		</dict>
+		<key>Resources/app/vendor/lz4/lz4-1.10.0.tar.gz</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			U3USkEdEs14jKRIFXM+Oxm12hjn/Or5XiNkNeS7F9Is=
 			</data>
 		</dict>
 		<key>Resources/app/vendor/rarlab/rar/README</key>
