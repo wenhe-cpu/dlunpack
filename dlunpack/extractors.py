@@ -131,11 +131,20 @@ def _extract_bzip2(archive: Archive, work_root: Path) -> Path:
     return destination
 
 
-def _zip_is_encrypted(path: Path) -> bool:
+_PYTHON_ZIP_METHODS = {
+    zipfile.ZIP_STORED,
+    zipfile.ZIP_DEFLATED,
+    zipfile.ZIP_BZIP2,
+    zipfile.ZIP_LZMA,
+}
+
+
+def _zip_requires_7zip(path: Path) -> bool:
     try:
         with zipfile.ZipFile(path) as archive_zip:
             return any(
-                bool(info.flag_bits & 0x1) or info.compress_type == 99
+                bool(info.flag_bits & 0x1)
+                or info.compress_type not in _PYTHON_ZIP_METHODS
                 for info in archive_zip.infolist()
             )
     except (zipfile.BadZipFile, OSError):
@@ -368,7 +377,7 @@ def extract_archive(
         archive = _normalize_split_volumes(archive, work_root)
 
     if archive.kind == "zip" and not archive.split:
-        if not _zip_is_encrypted(archive.primary):
+        if not _zip_requires_7zip(archive.primary):
             destination = Path(tempfile.mkdtemp(prefix="attempt-", dir=str(work_root)))
             try:
                 _extract_zip_python(archive, destination)
@@ -376,7 +385,8 @@ def extract_archive(
                 shutil.rmtree(destination, ignore_errors=True)
                 raise
             return destination
-        # Password-protected ZIPs are handled by 7-Zip below.  If the ZIP
+        # Password-protected ZIPs or ZIPs using compression methods that
+        # Python does not support are handled by 7-Zip below.  If the ZIP
         # sits behind a video/image prefix, 7-Zip needs a carved copy.
         archive = _prepare_embedded_zip(archive, work_root)
 

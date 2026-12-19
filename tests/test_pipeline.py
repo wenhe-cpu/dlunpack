@@ -640,6 +640,38 @@ class UnpackerTestCase(unittest.TestCase):
             (self.output / "hello.txt").read_text(), "encrypted zip payload\n"
         )
 
+    def test_zip_with_unsupported_method_and_image_prefix_falls_back_to_7zip(self) -> None:
+        workspace = self.build / "ppmd_work"
+        payload = workspace / "Game"
+        payload.mkdir(parents=True)
+        (payload / "hello.txt").write_text("ppmd data\n" * 20000)
+        archive = self.build / "ppmd.zip"
+        result = run_command(
+            [
+                find_7zz(),
+                "a",
+                "-tzip",
+                "-mm=PPMd",
+                str(archive),
+                "Game",
+            ],
+            cwd=workspace,
+        )
+        self.assertEqual(result.returncode, 0, result.output)
+        with zipfile.ZipFile(archive) as archived:
+            self.assertIn(98, {info.compress_type for info in archived.infolist()})
+
+        image = self.build / "photo.jpg"
+        image.write_bytes(b"\xff\xd8\xff\xe0" + b"jpeg-prefix" * 2000 + archive.read_bytes())
+
+        outcomes = self.run_unpacker([image])
+
+        self.assert_success(outcomes[0])
+        self.assertEqual(
+            (self.output / "Game" / "hello.txt").read_text(),
+            "ppmd data\n" * 20000,
+        )
+
     def test_7z_data_only_encryption_is_retried(self) -> None:
         workspace = self.build / "work"
         workspace.mkdir()

@@ -43,9 +43,9 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
   <key>CFBundleSignature</key>
   <string>????</string>
   <key>CFBundleVersion</key>
-  <string>0.13.0</string>
+  <string>0.14.0</string>
   <key>CFBundleShortVersionString</key>
-  <string>0.13.0</string>
+  <string>0.14.0</string>
   <key>CFBundleIconFile</key>
   <string>AppIcon</string>
   <key>LSMinimumSystemVersion</key>
