@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleExecutable</key>
+  <string>dlunpack</string>
+  <key>CFBundleIdentifier</key>
+  <string>local.dlunpack.app</string>
+  <key>CFBundleName</key>
+  <string>dlunpack</string>
+  <key>CFBundleDisplayName</key>
+  <string>dlunpack</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleSignature</key>
+  <string>????</string>
+  <key>CFBundleVersion</key>
+  <string>0.13.0</string>
+  <key>CFBundleShortVersionString</key>
+  <string>0.13.0</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIcon</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>11.0</string>
+  <key>LSApplicationCategoryType</key>
+  <string>public.app-category.utilities</string>
+  <key>NSHighResolutionCapable</key>
+  <true/>
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>dlunpack 需要读取你选择的压缩包和输出解压结果。</string>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>dlunpack 需要读取你选择下载的压缩包和保存解压结果。</string>
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>dlunpack 需要读取你放在桌面的压缩包。</string>
+</dict>
+</plist>

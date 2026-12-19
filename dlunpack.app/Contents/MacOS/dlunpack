@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+contents_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+log_dir="$HOME/Library/Logs"
+mkdir -p "$log_dir"
+exec "$contents_dir/Resources/app/bin/dlunpack-gui" "$@" >>"$log_dir/dlunpack-gui.log" 2>&1

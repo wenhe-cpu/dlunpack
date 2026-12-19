@@ -1,0 +1,6 @@
+Installation
+
+Because RAR is ad-hoc signed, it is blocked upon download.
+To unlock, open Terminal and run:
+
+xattr -d com.apple.quarantine ./rar && codesign --force --sign - ./rar

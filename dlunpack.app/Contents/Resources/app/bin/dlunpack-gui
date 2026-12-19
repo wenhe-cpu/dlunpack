@@ -1,0 +1,35 @@
+#!/bin/sh
+set -eu
+
+project_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+
+find_python() {
+    for candidate in \
+        ${DLUNPACK_PYTHON:+"$DLUNPACK_PYTHON"} \
+        "$HOME/miniconda3/bin/python3" \
+        "$HOME/anaconda3/bin/python3" \
+        "/opt/homebrew/bin/python3" \
+        "/usr/local/bin/python3" \
+        "/usr/bin/python3"; do
+        if [ -n "$candidate" ] && [ -x "$candidate" ] && "$candidate" -c 'import tkinter' >/dev/null 2>&1; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    done
+
+    path_python=$(command -v python3 2>/dev/null || true)
+    if [ -n "$path_python" ] && "$path_python" -c 'import tkinter' >/dev/null 2>&1; then
+        printf '%s\n' "$path_python"
+        return 0
+    fi
+    return 1
+}
+
+python_bin=$(find_python) || {
+    echo "Could not find a Python 3 installation with tkinter." >&2
+    exit 1
+}
+
+export PYTHONPATH="${project_dir}${PYTHONPATH:+:${PYTHONPATH}}"
+export PYTHONDONTWRITEBYTECODE=1
+exec "$python_bin" -m dlunpack.gui "$@"
