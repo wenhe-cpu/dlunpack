@@ -541,6 +541,23 @@ class UnpackerTestCase(unittest.TestCase):
         self.assertTrue((self.output / "Main.apk").is_file())
         self.assertTrue((self.output / "Pack" / "Extra.apk").is_file())
 
+    def test_numbered_split_apk_set_is_moved_together(self) -> None:
+        outer = self.build / "split_apk.zip"
+        entries = {
+            "Pack/App-0001-of-0002.apk": b"first apk part",
+            "Pack/sub/App-0002-of-0002.apk": b"second apk part",
+        }
+        with zipfile.ZipFile(outer, "w", zipfile.ZIP_DEFLATED) as archive:
+            for name, data in entries.items():
+                archive.writestr(name, data)
+
+        outcomes = self.run_unpacker([outer])
+
+        self.assert_success(outcomes[0])
+        self.assertTrue((self.output / "App-0001-of-0002.apk").is_file())
+        self.assertTrue((self.output / "App-0002-of-0002.apk").is_file())
+        self.assertFalse((self.output / "Pack").exists())
+
     def test_split_7z_is_grouped_and_extracted(self) -> None:
         source = self.build / "split_source"
         payload = source / "Payload"
@@ -592,6 +609,34 @@ class UnpackerTestCase(unittest.TestCase):
         outcomes = self.run_unpacker([downloads], passwords=["SECRET"])
 
         self.assert_success(outcomes[0])
+        self.assertTrue((self.output / "Payload" / "data.bin").is_file())
+
+    def test_cross_directory_split_7z_is_grouped_and_extracted(self) -> None:
+        source = self.build / "cross_source"
+        payload = source / "Payload"
+        payload.mkdir(parents=True)
+        (payload / "Game.exe").write_bytes(b"MZ" + b"\x00" * 64)
+        (payload / "data.bin").write_bytes(os.urandom(300_000))
+
+        archive = self.build / "cross.7z"
+        result = run_command(
+            [find_7zz(), "a", "-pSECRET", "-mhe=on", "-v100k", str(archive), "Payload"],
+            cwd=source,
+        )
+        self.assertEqual(result.returncode, 0, result.output)
+        volumes = sorted(self.build.glob("cross.7z.*"))
+        self.assertGreaterEqual(len(volumes), 2)
+
+        outer = self.build / "cross.zip"
+        with zipfile.ZipFile(outer, "w", zipfile.ZIP_DEFLATED) as wrapper:
+            for index, volume in enumerate(volumes):
+                directory = "wrap/put-here" if index == 0 else "wrap"
+                wrapper.write(volume, f"{directory}/{volume.name}")
+
+        outcomes = self.run_unpacker([outer], passwords=["SECRET"])
+
+        self.assert_success(outcomes[0])
+        self.assertTrue((self.output / "Payload" / "Game.exe").is_file())
         self.assertTrue((self.output / "Payload" / "data.bin").is_file())
 
     def test_rar_sfx_is_detected_on_macos(self) -> None:

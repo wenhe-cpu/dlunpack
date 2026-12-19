@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import shutil
 import tempfile
 from dataclasses import dataclass, field
@@ -20,6 +21,12 @@ from .passwords import PasswordVault, load_sidecar_passwords
 
 
 LOGGER = logging.getLogger(__name__)
+
+
+_SPLIT_APK_RE = re.compile(
+    r"^(?P<stem>.+?)-(?P<index>\d+)-of-(?P<total>\d+)\.apk$",
+    re.IGNORECASE,
+)
 
 
 class PipelineError(RuntimeError):
@@ -199,6 +206,28 @@ def _main_apk(stage: Path) -> Path | None:
     )
 
 
+def _main_apks(stage: Path) -> list[Path]:
+    """Return the main APK plus all parts of a numbered split APK set."""
+    main = _main_apk(stage)
+    if main is None:
+        return []
+    match = _SPLIT_APK_RE.match(main.name)
+    if match is None:
+        return [main]
+    stem = match.group("stem").casefold()
+    total = match.group("total")
+    selected: set[Path] = {main}
+    for path in _program_files(stage, ".apk"):
+        part = _SPLIT_APK_RE.match(path.name)
+        if (
+            part is not None
+            and part.group("stem").casefold() == stem
+            and part.group("total") == total
+        ):
+            selected.add(path)
+    return sorted(selected, key=lambda path: str(path).casefold())
+
+
 def _folder_payload(folder: Path) -> tuple[int, int]:
     total_size = 0
     file_count = 0
@@ -256,10 +285,11 @@ def _move_program_item(item: Path, stage: Path) -> bool:
 
 def _relocate_main_programs(stage: Path) -> None:
     """Put the main APK directly and the main EXE's whole folder at stage root."""
-    apk = _main_apk(stage)
+    apks = _main_apks(stage)
     exe_folder = _main_exe_folder(stage)
-    if apk is not None and _move_program_item(apk, stage):
-        LOGGER.info("已把主 APK 放到压缩包所在目录: %s", stage / apk.name)
+    for apk in apks:
+        if _move_program_item(apk, stage):
+            LOGGER.info("已把主 APK 放到压缩包所在目录: %s", stage / apk.name)
     if exe_folder is not None and exe_folder.exists():
         if _move_program_item(exe_folder, stage):
             LOGGER.info(

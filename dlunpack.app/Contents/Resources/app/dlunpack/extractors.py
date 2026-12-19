@@ -244,7 +244,10 @@ def _normalize_split_volumes(archive: Archive, work_root: Path) -> Archive:
         elif match.group("stem").casefold() != stem.casefold():
             return archive
         matched.append((int(match.group("index")), match.group("suffix"), part))
-    if not matched or all(not suffix for _, suffix, _ in matched):
+    parents = {part.parent for part in archive.parts}
+    if not matched or (
+        all(not suffix for _, suffix, _ in matched) and len(parents) == 1
+    ):
         return archive
     assert stem is not None
     normalized_root = Path(

@@ -317,6 +317,82 @@ def group_volumes_in_directory(files: Sequence[Path]) -> tuple[list[Archive], se
     return archives, consumed
 
 
+def _split_volume_details(path: Path) -> tuple[str, str, int] | None:
+    """Return (kind, stem, index) for a 7z/ZIP split part name."""
+    for kind, regex in (("7z", _SEVEN_ZIP_SPLIT_RE), ("zip", _ZIP_SPLIT_RE)):
+        match = regex.match(path.name)
+        if match is None:
+            continue
+        index = int(match.group("index"))
+        if match.group("suffix") and index != 1:
+            continue
+        return kind, match.group("stem").casefold(), index
+    return None
+
+
+def _merge_cross_directory_split_archives(archives: list[Archive]) -> list[Archive]:
+    """Combine 7z/ZIP split groups whose parts live in different directories."""
+    groups: dict[tuple[str, str], list[Archive]] = {}
+    for archive in archives:
+        if not archive.split or archive.kind not in ("7z", "zip"):
+            continue
+        details = [_split_volume_details(part) for part in archive.parts]
+        if any(detail is None for detail in details):
+            continue
+        kinds = {detail[0] for detail in details if detail is not None}
+        stems = {detail[1] for detail in details if detail is not None}
+        if len(kinds) != 1 or len(stems) != 1:
+            continue
+        key = (next(iter(kinds)), next(iter(stems)))
+        groups.setdefault(key, []).append(archive)
+
+    merged: dict[tuple[str, str], list[tuple[int, Path]]] = {}
+    for key, group in groups.items():
+        if len(group) < 2:
+            continue
+        entries: list[tuple[int, Path]] = []
+        seen_indices: set[int] = set()
+        parents: set[Path] = set()
+        valid = True
+        for archive in group:
+            for part in archive.parts:
+                detail = _split_volume_details(part)
+                if detail is None:
+                    valid = False
+                    break
+                index = detail[2]
+                if index in seen_indices:
+                    valid = False
+                    break
+                seen_indices.add(index)
+                entries.append((index, part))
+                parents.add(part.parent)
+            if not valid:
+                break
+        if valid and len(parents) > 1:
+            merged[key] = entries
+
+    if not merged:
+        return archives
+
+    result: list[Archive] = []
+    emitted: set[tuple[str, str]] = set()
+    for archive in archives:
+        detail = (
+            _split_volume_details(archive.primary)
+            if archive.split and archive.kind in ("7z", "zip")
+            else None
+        )
+        key = (detail[0], detail[1]) if detail is not None else None
+        if key in merged:
+            if key not in emitted:
+                result.append(_make_volume_archive(key[0], merged[key]))
+                emitted.add(key)
+            continue
+        result.append(archive)
+    return result
+
+
 def _files_by_parent(files: Iterable[Path]) -> dict[Path, list[Path]]:
     grouped: dict[Path, list[Path]] = {}
     for path in files:
@@ -339,7 +415,7 @@ def detect_containers(files: Sequence[Path], *, allow_embedded: bool) -> list[Ar
             archive = detect_file(path, allow_embedded=allow_embedded)
             if archive:
                 archives.append(archive)
-    return archives
+    return _merge_cross_directory_split_archives(archives)
 
 
 def detect_input_file(path: Path) -> Archive | None:
